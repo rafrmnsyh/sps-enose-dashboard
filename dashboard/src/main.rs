@@ -1,4 +1,5 @@
 mod gnuplot;
+mod worker;
 
 use eframe::egui;
 use egui_plot::{Legend, Line, Plot, PlotPoints};
@@ -6,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use worker::BackgroundWorker;
 
 const DATASETS: &[&str] = &[
     "beef",
@@ -31,29 +33,29 @@ const FILTERS: &[&str] = &[
 const SPEC_METHODS: &[&str] = &["welch", "periodogram", "stft"];
 const WINDOWS: &[&str] = &["hann", "hamming", "blackman", "rect"];
 
-#[derive(Serialize, Clone)]
-struct Params {
-    dataset: String,
-    rec_idx: usize,
-    rec_limit: usize,
-    channel_idx: usize,
+#[derive(Serialize, Deserialize, Clone)]
+pub struct Params {
+    pub dataset: String,
+    pub rec_idx: usize,
+    pub rec_limit: usize,
+    pub channel_idx: usize,
     #[serde(skip_serializing_if = "Option::is_none")]
-    fs_override: Option<f64>,
-    baseline: String,
-    n_base: usize,
-    filter_type: String,
-    filter_M: usize,
-    filter_sigma: f64,
-    savgol_w: usize,
-    savgol_p: usize,
-    hampel_k: usize,
-    butter_order: usize,
-    butter_fc: f64,
-    fir_taps: usize,
-    fir_fc: f64,
-    spec_method: String,
-    window: String,
-    nperseg: usize,
+    pub fs_override: Option<f64>,
+    pub baseline: String,
+    pub n_base: usize,
+    pub filter_type: String,
+    pub filter_m: usize,
+    pub filter_sigma: f64,
+    pub savgol_w: usize,
+    pub savgol_p: usize,
+    pub hampel_k: usize,
+    pub butter_order: usize,
+    pub butter_fc: f64,
+    pub fir_taps: usize,
+    pub fir_fc: f64,
+    pub spec_method: String,
+    pub window: String,
+    pub nperseg: usize,
 }
 
 impl Default for Params {
@@ -67,7 +69,7 @@ impl Default for Params {
             baseline: "difference".into(),
             n_base: 5,
             filter_type: "savgol".into(),
-            filter_M: 5,
+            filter_m: 5,
             filter_sigma: 2.0,
             savgol_w: 11,
             savgol_p: 3,
@@ -102,9 +104,7 @@ struct SignalStats {
 
 #[derive(Deserialize, Default)]
 struct Features {
-    mean: f64,
     max_delta: f64,
-    min_delta: f64,
     auc: f64,
     max_slope: f64,
 }
@@ -113,23 +113,21 @@ struct Features {
 struct ClsRes {
     acc: Option<f64>,
     f1: Option<f64>,
-    model: Option<String>,
 }
 
 #[derive(Deserialize, Default)]
-struct Metrics {
-    dataset: String,
-    rec_name: String,
-    rec_idx: usize,
-    n_recs: usize,
-    channel: String,
-    channel_idx: usize,
-    fs: f64,
-    label: String,
-    n_samples: usize,
-    nan_replaced: usize,
+pub struct Metrics {
+    pub dataset: String,
+    pub rec_name: String,
+    pub rec_idx: usize,
+    pub n_recs: usize,
+    pub channel: String,
+    pub channel_idx: usize,
+    pub fs: f64,
+    pub label: String,
+    pub n_samples: usize,
     #[serde(default)]
-    flags: Vec<String>,
+    pub flags: Vec<String>,
     #[serde(default)]
     signal: SignalStats,
     #[serde(default)]
@@ -138,7 +136,7 @@ struct Metrics {
     classification: ClsRes,
 }
 
-fn find_root() -> PathBuf {
+pub fn find_root() -> PathBuf {
     if let Ok(exe) = std::env::current_exe() {
         for anc in exe.ancestors() {
             if anc.join("engine.py").exists() {
@@ -195,7 +193,7 @@ fn load_csv_2(path: &str) -> Vec<[f64; 2]> {
         .collect()
 }
 
-fn execute_pipeline(root: &Path, params: &Params) -> Result<RunResult, String> {
+pub fn execute_pipeline(root: &Path, params: &Params) -> Result<RunResult, String> {
     let params_path = root.join("results").join("current_params.json");
     fs::create_dir_all(root.join("results")).map_err(|e| e.to_string())?;
     let p_json = serde_json::to_string_pretty(params).map_err(|e| e.to_string())?;
@@ -252,12 +250,12 @@ fn execute_pipeline(root: &Path, params: &Params) -> Result<RunResult, String> {
     })
 }
 
-struct RunResult {
-    metrics: Metrics,
-    sig_pts: Vec<[f64; 3]>,
-    spec_pts: Vec<[f64; 2]>,
-    sig_png: String,
-    spec_png: String,
+pub struct RunResult {
+    pub metrics: Metrics,
+    pub sig_pts: Vec<[f64; 3]>,
+    pub spec_pts: Vec<[f64; 2]>,
+    pub sig_png: String,
+    pub spec_png: String,
 }
 
 #[derive(PartialEq)]
@@ -267,7 +265,6 @@ enum ViewTab {
 }
 
 struct App {
-    root: PathBuf,
     params: Params,
     use_fs_override: bool,
     fs_val: f64,
@@ -275,191 +272,306 @@ struct App {
     status: String,
     tab: ViewTab,
     render_seq: u64,
+    worker: BackgroundWorker,
+    auto_apply: bool,
+    style_initialized: bool,
 }
 
 impl App {
     fn new(cc: &eframe::CreationContext<'_>) -> Self {
         egui_extras::install_image_loaders(&cc.egui_ctx);
-        let root = find_root();
+        let _root = find_root();
+        let mut worker = BackgroundWorker::new();
         let params = Params::default();
-        let mut app = Self {
-            root,
+        worker.request(params.clone());
+
+        Self {
             params,
             use_fs_override: false,
             fs_val: 1.0,
             result: None,
-            status: "Siap. Klik 'Proses & Plot'.".into(),
+            status: "Memuat dataset pertama di background...".into(),
             tab: ViewTab::Gnuplot,
             render_seq: 0,
-        };
-        app.run_now(&cc.egui_ctx);
-        app
+            worker,
+            auto_apply: true,
+            style_initialized: false,
+        }
     }
 
-    fn run_now(&mut self, ctx: &egui::Context) {
+    fn apply_custom_style(&self, ctx: &egui::Context) {
+        let mut visuals = egui::Visuals::dark();
+        visuals.window_rounding = egui::Rounding::same(8.0);
+        visuals.menu_rounding = egui::Rounding::same(6.0);
+        visuals.selection.bg_fill = egui::Color32::from_rgb(31, 119, 180);
+        visuals.widgets.noninteractive.bg_fill = egui::Color32::from_rgb(28, 30, 38);
+        visuals.widgets.inactive.bg_fill = egui::Color32::from_rgb(38, 42, 52);
+        visuals.widgets.hovered.bg_fill = egui::Color32::from_rgb(52, 58, 72);
+        visuals.widgets.active.bg_fill = egui::Color32::from_rgb(64, 128, 200);
+        ctx.set_visuals(visuals);
+    }
+
+    fn trigger_run(&mut self) {
         self.params.fs_override = if self.use_fs_override {
             Some(self.fs_val.max(0.001))
         } else {
             None
         };
-        if let Some(prev) = &self.result {
-            ctx.forget_image(&format!("file://{}", prev.sig_png.replace('\\', "/")));
-            ctx.forget_image(&format!("file://{}", prev.spec_png.replace('\\', "/")));
-        }
-        match execute_pipeline(&self.root, &self.params) {
-            Ok(res) => {
-                self.render_seq += 1;
-                self.status = format!(
-                    "OK (#{}) — {} [{}] ch={}",
-                    self.render_seq, res.metrics.dataset, res.metrics.rec_name, res.metrics.channel
-                );
-                self.result = Some(res);
-            }
-            Err(e) => {
-                self.status = format!("ERROR: {}", e);
-            }
-        }
+        self.status = "Memproses DSP & GNUplot di background...".into();
+        self.worker.request(self.params.clone());
     }
 }
 
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        egui::SidePanel::left("controls").min_width(290.0).show(ctx, |ui| {
-            ui.heading("Parameter DSP E-Nose");
+        if !self.style_initialized {
+            self.apply_custom_style(ctx);
+            self.style_initialized = true;
+        }
+        if let Some(res_result) = self.worker.poll() {
+            match res_result {
+                Ok(res) => {
+                    self.render_seq += 1;
+                    self.status = format!(
+                        "OK (#{}) — {} [{}] ch={}",
+                        self.render_seq, res.metrics.dataset, res.metrics.rec_name, res.metrics.channel
+                    );
+                    if let Some(prev) = &self.result {
+                        ctx.forget_image(&format!("file://{}", prev.sig_png.replace('\\', "/")));
+                        ctx.forget_image(&format!("file://{}", prev.spec_png.replace('\\', "/")));
+                    }
+                    self.result = Some(res);
+                }
+                Err(e) => {
+                    self.status = format!("ERROR: {}", e);
+                }
+            }
+        }
+
+        ctx.request_repaint();
+
+        egui::TopBottomPanel::top("top_status").show(ctx, |ui| {
+            ui.horizontal(|ui| {
+                ui.heading("SPS E-Nose Modular Dashboard");
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if self.worker.is_busy {
+                        ui.spinner();
+                        ui.colored_label(egui::Color32::YELLOW, "Memproses (Background)...");
+                    } else {
+                        ui.colored_label(egui::Color32::GREEN, "Idle (60 FPS Stabil)");
+                    }
+                });
+            });
+        });
+
+        egui::SidePanel::left("controls").min_width(320.0).show(ctx, |ui| {
+            ui.add_space(4.0);
+            ui.checkbox(&mut self.auto_apply, "Auto-Apply saat parameter berubah");
             ui.separator();
 
             egui::ScrollArea::vertical().show(ui, |ui| {
-                ui.label("Dataset (8 publik):");
-                egui::ComboBox::from_id_salt("ds_combo")
-                    .selected_text(&self.params.dataset)
-                    .show_ui(ui, |ui| {
-                        for &d in DATASETS {
-                            if ui.selectable_value(&mut self.params.dataset, d.to_string(), d).changed() {
-                                self.params.rec_idx = 0;
-                                self.params.channel_idx = 0;
+                ui.collapsing("📁 1. Pemilihan Dataset & Sinyal", |ui| {
+                    ui.label("Dataset (8 Publik):");
+                    let mut changed = false;
+                    egui::ComboBox::from_id_salt("ds_combo")
+                        .selected_text(&self.params.dataset)
+                        .show_ui(ui, |ui| {
+                            for &d in DATASETS {
+                                if ui.selectable_value(&mut self.params.dataset, d.to_string(), d).changed() {
+                                    self.params.rec_idx = 0;
+                                    self.params.channel_idx = 0;
+                                    changed = true;
+                                }
+                            }
+                        });
+
+                    if ui.add(egui::Slider::new(&mut self.params.rec_limit, 1..=50).text("Max Rekaman")).changed() {
+                        changed = true;
+                    }
+                    if ui.add(egui::Slider::new(&mut self.params.rec_idx, 0..=49).text("Record Index")).changed() {
+                        changed = true;
+                    }
+                    if ui.add(egui::Slider::new(&mut self.params.channel_idx, 0..=55).text("Channel Index")).changed() {
+                        changed = true;
+                    }
+
+                    ui.horizontal(|ui| {
+                        if ui.checkbox(&mut self.use_fs_override, "Override Fs (Hz)").changed() {
+                            changed = true;
+                        }
+                        if self.use_fs_override {
+                            if ui.add(egui::DragValue::new(&mut self.fs_val).speed(0.1).range(0.01..=1000.0)).changed() {
+                                changed = true;
                             }
                         }
                     });
-
-                ui.add(egui::Slider::new(&mut self.params.rec_limit, 1..=50).text("Max Rekaman (CV)"));
-                ui.add(egui::Slider::new(&mut self.params.rec_idx, 0..=49).text("Record Index"));
-                ui.add(egui::Slider::new(&mut self.params.channel_idx, 0..=55).text("Channel Index"));
-
-                ui.horizontal(|ui| {
-                    ui.checkbox(&mut self.use_fs_override, "Override Fs (Hz)");
-                    if self.use_fs_override {
-                        ui.add(egui::DragValue::new(&mut self.fs_val).speed(0.1).range(0.01..=1000.0));
+                    if changed && self.auto_apply && !self.worker.is_busy {
+                        self.trigger_run();
                     }
                 });
 
                 ui.separator();
-                ui.label("Baseline Correction:");
-                egui::ComboBox::from_id_salt("base_combo")
-                    .selected_text(&self.params.baseline)
-                    .show_ui(ui, |ui| {
-                        for &b in BASELINES {
-                            ui.selectable_value(&mut self.params.baseline, b.to_string(), b);
+                ui.collapsing("⚙️ 2. Baseline & Filter DSP", |ui| {
+                    let mut changed = false;
+                    ui.label("Baseline Correction:");
+                    if egui::ComboBox::from_id_salt("base_combo")
+                        .selected_text(&self.params.baseline)
+                        .show_ui(ui, |ui| {
+                            for &b in BASELINES {
+                                if ui.selectable_value(&mut self.params.baseline, b.to_string(), b).changed() {
+                                    changed = true;
+                                }
+                            }
+                        }).inner.is_some() {}
+
+                    if ui.add(egui::Slider::new(&mut self.params.n_base, 0..=50).text("n_base sampel")).changed() {
+                        changed = true;
+                    }
+
+                    ui.add_space(4.0);
+                    ui.label("Filter & Konvolusi:");
+                    if egui::ComboBox::from_id_salt("flt_combo")
+                        .selected_text(&self.params.filter_type)
+                        .show_ui(ui, |ui| {
+                            for &f in FILTERS {
+                                if ui.selectable_value(&mut self.params.filter_type, f.to_string(), f).changed() {
+                                    changed = true;
+                                }
+                            }
+                        }).inner.is_some() {}
+
+                    match self.params.filter_type.as_str() {
+                        "moving_average" => {
+                            if ui.add(egui::Slider::new(&mut self.params.filter_m, 1..=51).text("M (lebar)")).changed() {
+                                changed = true;
+                            }
                         }
-                    });
-                ui.add(egui::Slider::new(&mut self.params.n_base, 0..=50).text("n_base sampel"));
+                        "gaussian" => {
+                            if ui.add(egui::Slider::new(&mut self.params.filter_sigma, 0.3..=10.0).text("sigma")).changed() {
+                                changed = true;
+                            }
+                        }
+                        "savgol" => {
+                            if ui.add(egui::Slider::new(&mut self.params.savgol_w, 3..=51).step_by(2.0).text("window (ganjil)")).changed() {
+                                changed = true;
+                            }
+                            if self.params.savgol_w % 2 == 0 {
+                                self.params.savgol_w += 1;
+                            }
+                            if ui.add(egui::Slider::new(&mut self.params.savgol_p, 1..=5).text("orde polinomial")).changed() {
+                                changed = true;
+                            }
+                            if self.params.savgol_p >= self.params.savgol_w {
+                                self.params.savgol_p = self.params.savgol_w.saturating_sub(1);
+                            }
+                        }
+                        "hampel" => {
+                            if ui.add(egui::Slider::new(&mut self.params.hampel_k, 3..=31).step_by(2.0).text("k (ganjil)")).changed() {
+                                changed = true;
+                            }
+                        }
+                        "butter_lp" => {
+                            if ui.add(egui::Slider::new(&mut self.params.butter_order, 1..=6).text("Order")).changed() {
+                                changed = true;
+                            }
+                            if ui.add(egui::Slider::new(&mut self.params.butter_fc, 0.001..=0.49).text("fc (Hz)")).changed() {
+                                changed = true;
+                            }
+                        }
+                        "fir_lp" => {
+                            if ui.add(egui::Slider::new(&mut self.params.fir_taps, 5..=101).step_by(2.0).text("numtaps")).changed() {
+                                changed = true;
+                            }
+                            if ui.add(egui::Slider::new(&mut self.params.fir_fc, 0.001..=0.49).text("fc (Hz)")).changed() {
+                                changed = true;
+                            }
+                        }
+                        _ => {}
+                    }
+
+                    if changed && self.auto_apply && !self.worker.is_busy {
+                        self.trigger_run();
+                    }
+                });
 
                 ui.separator();
-                ui.label("Filter & Konvolusi:");
-                egui::ComboBox::from_id_salt("flt_combo")
-                    .selected_text(&self.params.filter_type)
-                    .show_ui(ui, |ui| {
-                        for &f in FILTERS {
-                            ui.selectable_value(&mut self.params.filter_type, f.to_string(), f);
-                        }
-                    });
+                ui.collapsing("📈 3. Analisis Spektral", |ui| {
+                    let mut changed = false;
+                    if egui::ComboBox::from_id_salt("spec_combo")
+                        .selected_text(&self.params.spec_method)
+                        .show_ui(ui, |ui| {
+                            for &s in SPEC_METHODS {
+                                if ui.selectable_value(&mut self.params.spec_method, s.to_string(), s).changed() {
+                                    changed = true;
+                                }
+                            }
+                        }).inner.is_some() {}
 
-                match self.params.filter_type.as_str() {
-                    "moving_average" => {
-                        ui.add(egui::Slider::new(&mut self.params.filter_M, 1..=51).text("M (lebar)"));
+                    if egui::ComboBox::from_id_salt("win_combo")
+                        .selected_text(&self.params.window)
+                        .show_ui(ui, |ui| {
+                            for &w in WINDOWS {
+                                if ui.selectable_value(&mut self.params.window, w.to_string(), w).changed() {
+                                    changed = true;
+                                }
+                            }
+                        }).inner.is_some() {}
+
+                    if ui.add(egui::Slider::new(&mut self.params.nperseg, 8..=512).text("nperseg")).changed() {
+                        changed = true;
                     }
-                    "gaussian" => {
-                        ui.add(egui::Slider::new(&mut self.params.filter_sigma, 0.3..=10.0).text("sigma"));
+
+                    if changed && self.auto_apply && !self.worker.is_busy {
+                        self.trigger_run();
                     }
-                    "savgol" => {
-                        ui.add(egui::Slider::new(&mut self.params.savgol_w, 3..=51).step_by(2.0).text("window (ganjil)"));
-                        if self.params.savgol_w % 2 == 0 {
-                            self.params.savgol_w += 1;
-                        }
-                        ui.add(egui::Slider::new(&mut self.params.savgol_p, 1..=5).text("orde polinomial"));
-                        if self.params.savgol_p >= self.params.savgol_w {
-                            self.params.savgol_p = self.params.savgol_w.saturating_sub(1);
-                        }
-                    }
-                    "hampel" => {
-                        ui.add(egui::Slider::new(&mut self.params.hampel_k, 3..=31).step_by(2.0).text("k (ganjil)"));
-                    }
-                    "butter_lp" => {
-                        ui.add(egui::Slider::new(&mut self.params.butter_order, 1..=6).text("Order"));
-                        ui.add(egui::Slider::new(&mut self.params.butter_fc, 0.001..=0.49).text("fc (Hz)"));
-                    }
-                    "fir_lp" => {
-                        ui.add(egui::Slider::new(&mut self.params.fir_taps, 5..=101).step_by(2.0).text("numtaps"));
-                        ui.add(egui::Slider::new(&mut self.params.fir_fc, 0.001..=0.49).text("fc (Hz)"));
-                    }
-                    _ => {}
+                });
+
+                ui.add_space(12.0);
+                let btn = ui.add_sized(
+                    [ui.available_width(), 36.0],
+                    egui::Button::new(egui::RichText::new("🚀 Eksekusi & Plot (Manual)").strong()),
+                );
+                if btn.clicked() && !self.worker.is_busy {
+                    self.trigger_run();
                 }
 
-                ui.separator();
-                ui.label("Analisis Spektral (DFT/Welch/STFT):");
-                egui::ComboBox::from_id_salt("spec_combo")
-                    .selected_text(&self.params.spec_method)
-                    .show_ui(ui, |ui| {
-                        for &s in SPEC_METHODS {
-                            ui.selectable_value(&mut self.params.spec_method, s.to_string(), s);
-                        }
-                    });
-                egui::ComboBox::from_id_salt("win_combo")
-                    .selected_text(&self.params.window)
-                    .show_ui(ui, |ui| {
-                        for &w in WINDOWS {
-                            ui.selectable_value(&mut self.params.window, w.to_string(), w);
-                        }
-                    });
-                ui.add(egui::Slider::new(&mut self.params.nperseg, 8..=512).text("nperseg"));
-
-                ui.add_space(10.0);
-                if ui.button("Proses & Plot (Python + GNUplot)").clicked() {
-                    self.run_now(ctx);
-                }
-                ui.add_space(6.0);
+                ui.add_space(8.0);
                 ui.label(egui::RichText::new(&self.status).small());
             });
         });
 
         egui::CentralPanel::default().show(ctx, |ui| {
             ui.horizontal(|ui| {
-                ui.selectable_value(&mut self.tab, ViewTab::Gnuplot, "Output GNUplot (PNG)");
-                ui.selectable_value(&mut self.tab, ViewTab::Interactive, "Plot Interaktif (egui_plot)");
+                ui.selectable_value(&mut self.tab, ViewTab::Gnuplot, "🖼️ Output GNUplot (PNG Publikasi)");
+                ui.selectable_value(&mut self.tab, ViewTab::Interactive, "⚡ Plot Interaktif (egui_plot)");
             });
             ui.separator();
 
             let Some(res) = &self.result else {
-                ui.label("Belum ada hasil.");
+                ui.centered_and_justified(|ui| {
+                    ui.spinner();
+                    ui.label("Memproses data di background...");
+                });
                 return;
             };
 
             let m = &res.metrics;
             ui.horizontal_wrapped(|ui| {
                 ui.strong(format!("Dataset: {}", m.dataset));
-                ui.label(format!("| Rekaman: {} ({}/{})", m.rec_name, m.rec_idx + 1, m.n_recs));
+                ui.label(format!("| Rekaman: {} [{}/{}]", m.rec_name, m.rec_idx + 1, m.n_recs));
                 ui.label(format!("| Kanal: {} (#{}), N={}, fs={:.3} Hz", m.channel, m.channel_idx, m.n_samples, m.fs));
                 ui.label(format!("| Label: {}", m.label));
                 if let (Some(acc), Some(f1)) = (m.classification.acc, m.classification.f1) {
-                    ui.label(format!("| CV Acc={:.2}%, F1={:.3}", acc * 100.0, f1));
+                    ui.label(format!("| CV Acc={:.1}%, F1={:.3}", acc * 100.0, f1));
                 }
             });
             ui.label(format!(
-                "Statistik: Raw(mean={:.3}, std={:.3}) -> Proc(mean={:.3}, std={:.3}) | Fitur: max_delta={:.3}, auc={:.2}, max_slope={:.3}",
+                "Statistik Sinyal: Raw(μ={:.2}, σ={:.2}) -> Proc(μ={:.2}, σ={:.2}) | Fitur: max_Δ={:.2}, AUC={:.1}, slope={:.2}",
                 m.signal.raw_mean, m.signal.raw_std, m.signal.proc_mean, m.signal.proc_std,
                 m.features.max_delta, m.features.auc, m.features.max_slope
             ));
             if !m.flags.is_empty() {
-                ui.colored_label(egui::Color32::YELLOW, format!("Flags: {}", m.flags.join("; ")));
+                ui.colored_label(egui::Color32::YELLOW, format!("Flags/Catatan: {}", m.flags.join("; ")));
             }
             ui.separator();
 
@@ -473,11 +585,11 @@ impl eframe::App for App {
                 }
                 ViewTab::Interactive => {
                     let raw_line = Line::new(PlotPoints::from_iter(res.sig_pts.iter().map(|p| [p[0], p[1]])))
-                        .name("Raw");
+                        .name("Raw (Asli)");
                     let proc_line = Line::new(PlotPoints::from_iter(res.sig_pts.iter().map(|p| [p[0], p[2]])))
-                        .name("Processed");
+                        .name("Processed (Hasil DSP)");
                     Plot::new("sig_plot")
-                        .height(260.0)
+                        .height(280.0)
                         .legend(Legend::default())
                         .show(ui, |plot_ui| {
                             plot_ui.line(raw_line);
@@ -489,7 +601,7 @@ impl eframe::App for App {
                     ))
                     .name("log10(PSD)");
                     Plot::new("spec_plot")
-                        .height(260.0)
+                        .height(280.0)
                         .legend(Legend::default())
                         .show(ui, |plot_ui| {
                             plot_ui.line(spec_line);

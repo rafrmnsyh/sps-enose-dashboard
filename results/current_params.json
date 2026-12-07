@@ -6,7 +6,7 @@
   "baseline": "difference",
   "n_base": 5,
   "filter_type": "savgol",
-  "filter_M": 5,
+  "filter_m": 5,
   "filter_sigma": 2.0,
   "savgol_w": 11,
   "savgol_p": 3,
