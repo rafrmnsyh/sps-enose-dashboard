@@ -1,0 +1,37 @@
+{
+ "dataset": "polymer",
+ "rec_name": "array",
+ "rec_idx": 0,
+ "n_recs": 1,
+ "channel": "IDA1-S1",
+ "channel_idx": 0,
+ "fs": 0.03333333333333333,
+ "label": "None",
+ "n_samples": 3800,
+ "nan_replaced": 0,
+ "flags": [
+  "NOTE: file tidak membawa label analit/konsentrasi"
+ ],
+ "signal": {
+  "raw_mean": 93350.35667868421,
+  "raw_std": 1823.8209757635682,
+  "proc_mean": 1637.6591473359179,
+  "proc_std": 1817.513894830467
+ },
+ "features": {
+  "mean": 93350.35667868421,
+  "max_delta": 12745.06700000001,
+  "min_delta": -951.1839999999938,
+  "auc": 10639156544.055,
+  "max_slope": 101.59650000000013
+ },
+ "classification": {
+  "acc": null,
+  "f1": null,
+  "model": "single_class"
+ },
+ "output_files": {
+  "signal": "D:\\Semester 5\\results\\sps_enose\\results\\polymer_signal.csv",
+  "spectrum": "D:\\Semester 5\\results\\sps_enose\\results\\polymer_spectrum.csv"
+ }
+}

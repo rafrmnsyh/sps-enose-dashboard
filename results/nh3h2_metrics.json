@@ -1,0 +1,37 @@
+{
+ "dataset": "nh3h2",
+ "rec_name": "mix01",
+ "rec_idx": 0,
+ "n_recs": 3,
+ "channel": "feature 1",
+ "channel_idx": 0,
+ "fs": 1.0,
+ "label": "NH3=75,H2=0",
+ "n_samples": 1501,
+ "nan_replaced": 0,
+ "flags": [],
+ "signal": {
+  "raw_mean": 1.1184836775483011,
+  "raw_std": 0.06891036792477799,
+  "proc_mean": 0.1300839213640013,
+  "proc_std": 0.06890627253059571
+ },
+ "features": {
+  "mean": 1.1184836775483011,
+  "max_delta": 0.2699999999999999,
+  "min_delta": -0.006000000000000005,
+  "auc": 1677.826,
+  "max_slope": 0.0025000000000000577
+ },
+ "classification": {
+  "acc": 0.0,
+  "f1": 0.0,
+  "model": "knn",
+  "n_splits": 3,
+  "grouped": true
+ },
+ "output_files": {
+  "signal": "D:\\Semester 5\\results\\sps_enose\\results\\nh3h2_signal.csv",
+  "spectrum": "D:\\Semester 5\\results\\sps_enose\\results\\nh3h2_spectrum.csv"
+ }
+}

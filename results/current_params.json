@@ -1,0 +1,21 @@
+{
+  "dataset": "fruit",
+  "rec_idx": 0,
+  "rec_limit": 3,
+  "channel_idx": 0,
+  "baseline": "difference",
+  "n_base": 5,
+  "filter_type": "savgol",
+  "filter_M": 5,
+  "filter_sigma": 2.0,
+  "savgol_w": 11,
+  "savgol_p": 3,
+  "hampel_k": 7,
+  "butter_order": 3,
+  "butter_fc": 0.1,
+  "fir_taps": 31,
+  "fir_fc": 0.1,
+  "spec_method": "welch",
+  "window": "hann",
+  "nperseg": 64
+}

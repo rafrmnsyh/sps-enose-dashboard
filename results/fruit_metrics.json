@@ -1,0 +1,39 @@
+{
+ "dataset": "fruit",
+ "rec_name": "apple1_Ripe",
+ "rec_idx": 0,
+ "n_recs": 3,
+ "channel": "AS7263_1",
+ "channel_idx": 0,
+ "fs": 1.0,
+ "label": "Ripe",
+ "n_samples": 454,
+ "nan_replaced": 427,
+ "flags": [
+  "NOTE: cuplikan tidak seragam; jangan DFT langsung"
+ ],
+ "signal": {
+  "raw_mean": 24.0453003969224,
+  "raw_std": 18.11613908917725,
+  "proc_mean": -19.214139966137104,
+  "proc_std": 18.108358982569342
+ },
+ "features": {
+  "mean": 20.788653166205794,
+  "max_delta": 35.68918991088867,
+  "min_delta": -42.178133845329285,
+  "auc": 538.0415872335434,
+  "max_slope": 37.852171182632446
+ },
+ "classification": {
+  "acc": 0.3333333333333333,
+  "f1": 0.25,
+  "model": "knn",
+  "n_splits": 2,
+  "grouped": true
+ },
+ "output_files": {
+  "signal": "D:\\Semester 5\\results\\sps_enose\\results\\fruit_signal.csv",
+  "spectrum": "D:\\Semester 5\\results\\sps_enose\\results\\fruit_spectrum.csv"
+ }
+}

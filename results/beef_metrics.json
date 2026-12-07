@@ -1,0 +1,37 @@
+{
+ "dataset": "beef",
+ "rec_name": "Inside-Outside",
+ "rec_idx": 0,
+ "n_recs": 3,
+ "channel": "MQ135",
+ "channel_idx": 0,
+ "fs": 0.016666666666666666,
+ "label": "Inside-Outside",
+ "n_samples": 2220,
+ "nan_replaced": 0,
+ "flags": [],
+ "signal": {
+  "raw_mean": 13.303022522522522,
+  "raw_std": 1.1007185243117363,
+  "proc_mean": -4.502966137466139,
+  "proc_std": 1.0863621023962087
+ },
+ "features": {
+  "mean": 13.303022522522522,
+  "max_delta": 0.14999999999999858,
+  "min_delta": -6.900000000000002,
+  "auc": 1771068.9,
+  "max_slope": 0.014249999999999992
+ },
+ "classification": {
+  "acc": 0.0,
+  "f1": 0.0,
+  "model": "knn",
+  "n_splits": 3,
+  "grouped": true
+ },
+ "output_files": {
+  "signal": "D:\\Semester 5\\results\\sps_enose\\results\\beef_signal.csv",
+  "spectrum": "D:\\Semester 5\\results\\sps_enose\\results\\beef_spectrum.csv"
+ }
+}

@@ -1,0 +1,35 @@
+{
+ "dataset": "staircase",
+ "rec_name": "ob_00",
+ "rec_idx": 0,
+ "n_recs": 3,
+ "channel": "S1",
+ "channel_idx": 0,
+ "fs": 1.0,
+ "label": "odor1",
+ "n_samples": 15,
+ "nan_replaced": 0,
+ "flags": [],
+ "signal": {
+  "raw_mean": 0.13290171882008714,
+  "raw_std": 0.11146710837565396,
+  "proc_mean": 0.024186996467012722,
+  "proc_std": 0.09603787676103166
+ },
+ "features": {
+  "mean": 0.13290171882008714,
+  "max_delta": 0.3003512075624204,
+  "min_delta": 0.0,
+  "auc": 1.9741864524703285,
+  "max_slope": 0.08439188598044381
+ },
+ "classification": {
+  "acc": null,
+  "f1": null,
+  "model": "single_class"
+ },
+ "output_files": {
+  "signal": "D:\\Semester 5\\results\\sps_enose\\results\\staircase_signal.csv",
+  "spectrum": "D:\\Semester 5\\results\\sps_enose\\results\\staircase_spectrum.csv"
+ }
+}

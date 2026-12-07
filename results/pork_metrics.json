@@ -1,0 +1,35 @@
+{
+ "dataset": "pork",
+ "rec_name": "S000_1",
+ "rec_idx": 0,
+ "n_recs": 3,
+ "channel": "MQ2",
+ "channel_idx": 0,
+ "fs": 0.5,
+ "label": "S000",
+ "n_samples": 60,
+ "nan_replaced": 0,
+ "flags": [],
+ "signal": {
+  "raw_mean": 195.11666666666667,
+  "raw_std": 0.7092640943651072,
+  "proc_mean": 0.10236985236985248,
+  "proc_std": 0.4620540729398547
+ },
+ "features": {
+  "mean": 195.11666666666667,
+  "max_delta": 0.0,
+  "min_delta": -4.0,
+  "auc": 23021.0,
+  "max_slope": 0.5
+ },
+ "classification": {
+  "acc": null,
+  "f1": null,
+  "model": "single_class"
+ },
+ "output_files": {
+  "signal": "D:\\Semester 5\\results\\sps_enose\\results\\pork_signal.csv",
+  "spectrum": "D:\\Semester 5\\results\\sps_enose\\results\\pork_spectrum.csv"
+ }
+}

@@ -1,0 +1,37 @@
+{
+ "dataset": "calibration",
+ "rec_name": "20220414-bingtong-30ppm-1",
+ "rec_idx": 0,
+ "n_recs": 3,
+ "channel": "env1",
+ "channel_idx": 0,
+ "fs": 1.0,
+ "label": "acetone",
+ "n_samples": 1454,
+ "nan_replaced": 0,
+ "flags": [
+  "NOTE: 0.04% nilai gas <= -1000 (dropout singkat)"
+ ],
+ "signal": {
+  "raw_mean": 40.824078404401654,
+  "raw_std": 0.3888093444992596,
+  "proc_mean": -1.101921194807029,
+  "proc_std": 0.3864664232358624
+ },
+ "features": {
+  "mean": 40.824078404401654,
+  "max_delta": 0.04999999999999716,
+  "min_delta": -1.6599999999999966,
+  "auc": 59317.06,
+  "max_slope": 0.11500000000000199
+ },
+ "classification": {
+  "acc": null,
+  "f1": null,
+  "model": "single_class"
+ },
+ "output_files": {
+  "signal": "D:\\Semester 5\\results\\sps_enose\\results\\calibration_signal.csv",
+  "spectrum": "D:\\Semester 5\\results\\sps_enose\\results\\calibration_spectrum.csv"
+ }
+}

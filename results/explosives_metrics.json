@@ -1,0 +1,35 @@
+{
+ "dataset": "explosives",
+ "rec_name": "expl_000",
+ "rec_idx": 0,
+ "n_recs": 3,
+ "channel": "MOX1",
+ "channel_idx": 0,
+ "fs": 1.0,
+ "label": "No_explosives",
+ "n_samples": 300,
+ "nan_replaced": 0,
+ "flags": [],
+ "signal": {
+  "raw_mean": 33.166666666666664,
+  "raw_std": 16.60518660606445,
+  "proc_mean": 30.961880341880352,
+  "proc_std": 16.581135562572467
+ },
+ "features": {
+  "mean": 33.166666666666664,
+  "max_delta": 67.0,
+  "min_delta": -4.0,
+  "auc": 9941.0,
+  "max_slope": 3.5
+ },
+ "classification": {
+  "acc": null,
+  "f1": null,
+  "model": "single_class"
+ },
+ "output_files": {
+  "signal": "D:\\Semester 5\\results\\sps_enose\\results\\explosives_signal.csv",
+  "spectrum": "D:\\Semester 5\\results\\sps_enose\\results\\explosives_spectrum.csv"
+ }
+}
