@@ -577,11 +577,25 @@ impl eframe::App for App {
 
             egui::ScrollArea::vertical().show(ui, |ui| match self.tab {
                 ViewTab::Gnuplot => {
-                    let uri1 = format!("file://{}", res.sig_png.replace('\\', "/"));
-                    let uri2 = format!("file://{}", res.spec_png.replace('\\', "/"));
-                    ui.add(egui::Image::new(&uri1).max_width(ui.available_width()));
+                    if let Ok(sig_bytes) = fs::read(&res.sig_png) {
+                        let img = egui::Image::from_bytes(
+                            format!("bytes://{}_{}", res.sig_png, self.render_seq),
+                            sig_bytes,
+                        );
+                        ui.add(img.max_width(ui.available_width()));
+                    } else {
+                        ui.label("Gagal membaca signal.png");
+                    }
                     ui.add_space(8.0);
-                    ui.add(egui::Image::new(&uri2).max_width(ui.available_width()));
+                    if let Ok(spec_bytes) = fs::read(&res.spec_png) {
+                        let img = egui::Image::from_bytes(
+                            format!("bytes://{}_{}", res.spec_png, self.render_seq),
+                            spec_bytes,
+                        );
+                        ui.add(img.max_width(ui.available_width()));
+                    } else {
+                        ui.label("Gagal membaca spectrum.png");
+                    }
                 }
                 ViewTab::Interactive => {
                     let raw_line = Line::new(PlotPoints::from_iter(res.sig_pts.iter().map(|p| [p[0], p[1]])))

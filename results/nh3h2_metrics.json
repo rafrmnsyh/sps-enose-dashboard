@@ -2,7 +2,7 @@
  "dataset": "nh3h2",
  "rec_name": "mix01",
  "rec_idx": 0,
- "n_recs": 3,
+ "n_recs": 13,
  "channel": "feature 1",
  "channel_idx": 0,
  "fs": 1.0,
@@ -13,8 +13,8 @@
  "signal": {
   "raw_mean": 1.1184836775483011,
   "raw_std": 0.06891036792477799,
-  "proc_mean": 0.1300839213640013,
-  "proc_std": 0.06890627253059571
+  "proc_mean": 0.13005289004389026,
+  "proc_std": 0.06893380999260751
  },
  "features": {
   "mean": 1.1184836775483011,
@@ -27,7 +27,7 @@
   "acc": 0.0,
   "f1": 0.0,
   "model": "knn",
-  "n_splits": 3,
+  "n_splits": 5,
   "grouped": true
  },
  "output_files": {
